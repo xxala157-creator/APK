@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>OpenWorld 3D</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- Login / Character Screen -->
+  <div id="login-overlay" class="overlay">
+    <div class="card">
+      <h1>OpenWorld 3D Multiplayer</h1>
+      <p class="subtitle">Explore City, Village, Forest, Mountains & Sea with friends</p>
+
+      <div class="form-group">
+        <label>Multiplayer Server (WebSocket URL)</label>
+        <input id="inp-server" type="text" value="ws://10.0.2.2:8080" placeholder="ws://YOUR_SERVER_IP:8080" />
+      </div>
+
+      <div class="row-2">
+        <div class="form-group">
+          <label>Character Name</label>
+          <input id="inp-user" type="text" placeholder="e.g. Alex" maxlength="20" />
+        </div>
+        <div class="form-group">
+          <label>Password / PIN</label>
+          <input id="inp-pass" type="password" placeholder="Min 3 chars" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Avatar Color</label>
+        <input id="inp-color" type="color" value="#38bdf8" style="height: 38px; padding: 2px;" />
+      </div>
+
+      <button id="btn-connect" class="btn btn-primary">Enter Open World</button>
+      <div id="login-error" class="error-text"></div>
+    </div>
+  </div>
+
+  <!-- In-Game HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-top-left">
+      <div class="hud-stats">
+        <span id="hud-name">Player</span>
+        <span>Lv.<span id="hud-level">1</span></span>
+        <span style="color:#fbbf24;">$<span id="hud-coins">100</span></span>
+        <span id="hud-time" style="color:#a5b4fc;">12:00</span>
+      </div>
+      <div class="hud-zone" id="hud-zone">Metro Harbor City</div>
+    </div>
+
+    <div class="chat-box" id="chat-box"></div>
+
+    <div id="toast" class="hidden"></div>
+
+    <div class="hud-top-right">
+      <div class="menu-buttons">
+        <button class="hud-btn" id="btn-open-chat">Chat</button>
+        <button class="hud-btn" id="btn-open-shop">Shop</button>
+        <button class="hud-btn" id="btn-open-quests">Quests</button>
+        <button class="hud-btn" id="btn-coop">Co-op Rally</button>
+      </div>
+      <canvas id="minimap" width="96" height="96"></canvas>
+    </div>
+
+    <div id="look-zone"></div>
+
+    <div id="joystick-zone">
+      <div id="joystick-knob"></div>
+    </div>
+
+    <div class="action-pad">
+      <button class="act-btn" id="btn-sprint">Sprint</button>
+      <button class="act-btn" id="btn-jump">Jump</button>
+      <button class="act-btn primary" id="btn-interact">Interact</button>
+      <button class="act-btn" id="btn-drive">Drive</button>
+    </div>
+  </div>
+
+  <!-- Modal -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="modal-title">Menu</h3>
+        <button class="btn btn-sm btn-slate" id="btn-close-modal">Close</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <script src="vendor/three.min.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/entities.js"></script>
+  <script src="js/network.js"></script>
+  <script src="js/controls.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
