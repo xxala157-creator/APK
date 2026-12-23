@@ -95,10 +95,16 @@
         coins: 100,
         xp: 0,
         level: 1,
+        hp: 100,
+        stamina: 100,
         inventory: {},
         discoveredSecrets: [],
         quests: {},
+        friends: [],
       };
+      if (this.player.hp === undefined) this.player.hp = 100;
+      if (this.player.stamina === undefined) this.player.stamina = 100;
+      if (!this.player.friends) this.player.friends = [];
       if (authPayload.avatarColor) this.player.avatarColor = authPayload.avatarColor;
       this.saveKey = saveKey;
       this.save();
@@ -167,6 +173,8 @@
           this.player.y = msg.y;
           this.player.z = msg.z;
           this.player.yaw = msg.yaw;
+          if (Number.isFinite(Number(msg.hp))) this.player.hp = Math.max(0, Math.min(100, Math.round(Number(msg.hp))));
+          if (Number.isFinite(Number(msg.stamina))) this.player.stamina = Math.max(0, Math.min(100, Math.round(Number(msg.stamina))));
           if (this.drivingVehicleId) {
             const v = this.vehicles.find((x) => x.id === this.drivingVehicleId);
             if (v) {
@@ -174,6 +182,32 @@
             }
           }
           this.checkSecretsAndQuests();
+          break;
+        }
+        case 'use_item': {
+          const itemId = String(msg.itemId || '');
+          const owned = this.player.inventory[itemId] || 0;
+          if (owned <= 0) return;
+          if (itemId === 'speed_potion') {
+            this.player.stamina = Math.min(100, (this.player.stamina ?? 100) + 50);
+          } else if (itemId === 'supply') {
+            this.player.hp = Math.min(100, (this.player.hp ?? 100) + 40);
+          } else {
+            this.onMessage({ type: 'error', error: 'This item cannot be consumed' });
+            return;
+          }
+          this.player.inventory[itemId] = owned - 1;
+          if (this.player.inventory[itemId] <= 0) delete this.player.inventory[itemId];
+          this.save();
+          this.onMessage({ type: 'item_used', itemId, player: { ...this.player } });
+          break;
+        }
+        case 'update_profile': {
+          if (typeof msg.avatarColor === 'string') {
+            this.player.avatarColor = msg.avatarColor;
+            this.save();
+            this.onMessage({ type: 'profile_updated', player: { ...this.player } });
+          }
           break;
         }
         case 'chat':

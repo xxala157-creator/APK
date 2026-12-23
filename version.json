@@ -1,0 +1,12 @@
+{
+  "version": "1.1.0",
+  "versionCode": 2,
+  "changelog": [
+    "Modern responsive mobile UI & HUD with HP & Stamina bars",
+    "Enhanced Minimap showing player direction & online friends",
+    "New Inventory, Friends, and Profile pages",
+    "Richer City park, fountain, pier, road markings & character animations",
+    "Auto-Update notification system"
+  ],
+  "downloadUrl": "https://github.com/xxala157-creator/APK/actions"
+}

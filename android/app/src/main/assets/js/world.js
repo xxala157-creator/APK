@@ -138,6 +138,20 @@
       road.position.set(midX, getTerrainHeight(midX, midZ) + 0.12, midZ);
       road.rotation.y = angle;
       this.scene.add(road);
+
+      // Dashed center lane markings
+      const dashCount = Math.max(2, Math.floor(len / 9));
+      const dashGeo = new THREE.BoxGeometry(0.28, 0.28, 3.2);
+      const dashMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      for (let i = 1; i < dashCount; i++) {
+        const t = i / dashCount;
+        const px = x1 + dx * t;
+        const pz = z1 + dz * t;
+        const dash = new THREE.Mesh(dashGeo, dashMat);
+        dash.position.set(px, getTerrainHeight(px, pz) + 0.14, pz);
+        dash.rotation.y = angle;
+        this.scene.add(dash);
+      }
     }
 
     buildRoads() {
@@ -181,7 +195,51 @@
         const strip = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 1.5, d + 0.2), winMat);
         strip.position.set(x, h * 0.65, z);
         this.scene.add(strip);
+
+        const strip2 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.2, 1.2, d + 0.2), winMat);
+        strip2.position.set(x, h * 0.35, z);
+        this.scene.add(strip2);
+
+        if (h >= 28) {
+          const ant = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.15, 0.25, 6, 6),
+            new THREE.MeshLambertMaterial({ color: 0x94a3b8 })
+          );
+          ant.position.set(x, h + 3, z);
+          this.scene.add(ant);
+        }
       }
+
+      // Central City Park Plaza & Fountain at (-14, 14)
+      const parkBase = new THREE.Mesh(
+        new THREE.CylinderGeometry(8.5, 9, 0.4, 16),
+        new THREE.MeshLambertMaterial({ color: 0x22c55e })
+      );
+      parkBase.position.set(-14, 0.2, 14);
+      this.scene.add(parkBase);
+
+      const fountainRim = new THREE.Mesh(
+        new THREE.CylinderGeometry(3.5, 3.8, 1.0, 14),
+        new THREE.MeshLambertMaterial({ color: 0xcbd5e1 })
+      );
+      fountainRim.position.set(-14, 0.6, 14);
+      this.scene.add(fountainRim);
+
+      const fountainWater = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.0, 1.4, 2.8, 10),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 })
+      );
+      fountainWater.position.set(-14, 1.6, 14);
+      this.scene.add(fountainWater);
+
+      // Harbor Wooden Pier
+      const pier = new THREE.Mesh(
+        new THREE.BoxGeometry(7, 0.6, 22),
+        new THREE.MeshLambertMaterial({ color: 0x92400e })
+      );
+      pier.position.set(115, 0.4, 130);
+      pier.rotation.y = Math.PI / 4;
+      this.scene.add(pier);
 
       // Streetlamps
       const lampCoords = [[10, 10], [-10, 10], [10, -10], [-10, -10], [38, 0], [-38, 0]];
@@ -215,6 +273,15 @@
         roof.rotation.y = Math.PI / 4;
         this.scene.add(roof);
       }
+
+      // Village Stone Well
+      const wy = getTerrainHeight(-165, -125);
+      const well = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.8, 2.0, 1.8, 10),
+        new THREE.MeshLambertMaterial({ color: 0x64748b })
+      );
+      well.position.set(-165, wy + 0.9, -125);
+      this.scene.add(well);
     }
 
     buildForest() {

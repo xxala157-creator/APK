@@ -150,6 +150,8 @@ class OpenWorldServer {
     player.y = Number.isFinite(Number(msg.y)) ? Math.max(-5, Math.min(80, Number(msg.y))) : player.y;
     player.z = check.z;
     player.yaw = Number.isFinite(Number(msg.yaw)) ? Number(msg.yaw) : player.yaw;
+    if (Number.isFinite(Number(msg.hp))) player.hp = Math.max(0, Math.min(100, Math.round(Number(msg.hp))));
+    if (Number.isFinite(Number(msg.stamina))) player.stamina = Math.max(0, Math.min(100, Math.round(Number(msg.stamina))));
     session.anim = typeof msg.anim === 'string' ? msg.anim.slice(0, 16) : 'idle';
     session.lastMoveMs = nowMs;
 
@@ -437,6 +439,93 @@ class OpenWorldServer {
     });
   }
 
+  handleUseItem(session, msg) {
+    const { player } = session;
+    const itemId = String(msg.itemId || '');
+    const owned = player.inventory[itemId] || 0;
+    if (owned <= 0) {
+      this.send(session.ws, { type: 'error', error: 'Item not in inventory' });
+      return;
+    }
+
+    if (itemId === 'speed_potion') {
+      player.stamina = Math.min(100, (player.stamina ?? 100) + 50);
+    } else if (itemId === 'supply') {
+      player.hp = Math.min(100, (player.hp ?? 100) + 40);
+    } else {
+      this.send(session.ws, { type: 'error', error: 'This item cannot be consumed' });
+      return;
+    }
+
+    player.inventory[itemId] = owned - 1;
+    if (player.inventory[itemId] <= 0) delete player.inventory[itemId];
+    this.db.savePlayer(player);
+    this.send(session.ws, { type: 'item_used', itemId, player });
+  }
+
+  handleFriendAdd(session, msg) {
+    const targetName = String(msg.username || '').trim();
+    const { player } = session;
+    if (!targetName || targetName === player.username) {
+      this.send(session.ws, { type: 'error', error: 'Invalid friend username' });
+      return;
+    }
+    const target = this.db.getPlayerByUsername(targetName);
+    if (!target) {
+      this.send(session.ws, { type: 'error', error: `Player "${targetName}" not found` });
+      return;
+    }
+    if (!player.friends.includes(target.username)) {
+      player.friends.push(target.username);
+      this.db.savePlayer(player);
+    }
+    const targetSession = this.playersByUsername.get(target.username);
+    if (targetSession) {
+      if (!targetSession.player.friends.includes(player.username)) {
+        targetSession.player.friends.push(player.username);
+        this.db.savePlayer(targetSession.player);
+      }
+      this.send(targetSession.ws, {
+        type: 'friends_updated',
+        player: targetSession.player,
+        notice: `${player.username} added you as a friend!`,
+      });
+    }
+    this.send(session.ws, { type: 'friends_updated', player, notice: `Added ${target.username} as friend!` });
+  }
+
+  handleFriendRemove(session, msg) {
+    const targetName = String(msg.username || '').trim();
+    const { player } = session;
+    player.friends = player.friends.filter((f) => f !== targetName);
+    this.db.savePlayer(player);
+    this.send(session.ws, { type: 'friends_updated', player, notice: `Removed ${targetName}` });
+  }
+
+  handleUpdateProfile(session, msg) {
+    const { player } = session;
+    if (typeof msg.avatarColor === 'string' && /^#[0-9a-fA-F]{6}$/.test(msg.avatarColor)) {
+      player.avatarColor = msg.avatarColor;
+      this.db.savePlayer(player);
+      this.send(session.ws, { type: 'profile_updated', player });
+    }
+  }
+
+  handleCoopInvite(session, msg) {
+    const targetName = String(msg.username || '').trim();
+    const targetSession = this.playersByUsername.get(targetName);
+    if (!targetSession) {
+      this.send(session.ws, { type: 'error', error: `${targetName} is offline` });
+      return;
+    }
+    this.handleCoopJoin(session);
+    this.send(targetSession.ws, {
+      type: 'coop_invite',
+      from: session.player.username,
+    });
+    this.send(session.ws, { type: 'system_chat', text: `Invited ${targetName} to Co-op Rally!` });
+  }
+
   cleanupSession(ws) {
     const session = this.clients.get(ws);
     if (!session) return;
@@ -554,6 +643,21 @@ class OpenWorldServer {
               break;
             case 'coop_checkpoint':
               this.handleCoopCheckpoint(session);
+              break;
+            case 'use_item':
+              this.handleUseItem(session, msg);
+              break;
+            case 'friend_add':
+              this.handleFriendAdd(session, msg);
+              break;
+            case 'friend_remove':
+              this.handleFriendRemove(session, msg);
+              break;
+            case 'update_profile':
+              this.handleUpdateProfile(session, msg);
+              break;
+            case 'coop_invite':
+              this.handleCoopInvite(session, msg);
               break;
             default:
               break;

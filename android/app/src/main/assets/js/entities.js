@@ -21,32 +21,78 @@
 
   function createPlayerMesh(username, colorHex = '#38bdf8') {
     const group = new THREE.Group();
+    const bodyGroup = new THREE.Group();
+    group.add(bodyGroup);
+
     const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex });
     const skinMat = new THREE.MeshLambertMaterial({ color: 0xfde68a });
     const legMat = new THREE.MeshLambertMaterial({ color: 0x1e293b });
+    const visorMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
 
     const torso = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.2, 0.6), bodyMat);
-    torso.position.y = 1.4;
-    group.add(torso);
+    torso.position.y = 1.45;
+    bodyGroup.add(torso);
 
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.75), skinMat);
-    head.position.y = 2.45;
-    group.add(head);
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.76, 0.76), skinMat);
+    head.position.y = 2.48;
+    bodyGroup.add(head);
 
-    const legL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.85, 0.42), legMat);
-    legL.position.set(-0.24, 0.42, 0);
-    group.add(legL);
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.18, 0.1), visorMat);
+    visor.position.set(0, 2.52, 0.38);
+    bodyGroup.add(visor);
 
-    const legR = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.85, 0.42), legMat);
-    legR.position.set(0.24, 0.42, 0);
-    group.add(legR);
+    const armGeo = new THREE.BoxGeometry(0.32, 0.95, 0.34);
+    const armL = new THREE.Mesh(armGeo, bodyMat);
+    armL.position.set(-0.72, 1.42, 0);
+    bodyGroup.add(armL);
+
+    const armR = new THREE.Mesh(armGeo, bodyMat);
+    armR.position.set(0.72, 1.42, 0);
+    bodyGroup.add(armR);
+
+    const legGeo = new THREE.BoxGeometry(0.38, 0.88, 0.42);
+    const legL = new THREE.Mesh(legGeo, legMat);
+    legL.position.set(-0.24, 0.44, 0);
+    bodyGroup.add(legL);
+
+    const legR = new THREE.Mesh(legGeo, legMat);
+    legR.position.set(0.24, 0.44, 0);
+    bodyGroup.add(legR);
 
     const nameplate = makeNameplateSprite(username);
-    nameplate.position.y = 3.4;
+    nameplate.position.y = 3.45;
     group.add(nameplate);
 
-    group.userData = { legL, legR, walkPhase: 0 };
+    group.userData = { bodyGroup, bodyMat, armL, armR, legL, legR, walkPhase: 0 };
     return group;
+  }
+
+  function updatePlayerAnimation(mesh, anim, dt) {
+    if (!mesh || !mesh.userData) return;
+    const { bodyGroup, armL, armR, legL, legR } = mesh.userData;
+    if (anim === 'walk' || anim === 'sprint') {
+      const speed = anim === 'sprint' ? 15 : 10;
+      mesh.userData.walkPhase += dt * speed;
+      const swing = Math.sin(mesh.userData.walkPhase) * (anim === 'sprint' ? 0.8 : 0.55);
+      legL.rotation.x = swing;
+      legR.rotation.x = -swing;
+      armL.rotation.x = -swing * 0.85;
+      armR.rotation.x = swing * 0.85;
+      bodyGroup.position.y = Math.abs(Math.cos(mesh.userData.walkPhase)) * 0.1;
+    } else if (anim === 'jump') {
+      legL.rotation.x = 0.35;
+      legR.rotation.x = -0.35;
+      armL.rotation.x = -0.8;
+      armR.rotation.x = -0.8;
+      bodyGroup.position.y = 0;
+    } else {
+      mesh.userData.walkPhase += dt * 2.2;
+      legL.rotation.x *= 0.8;
+      legR.rotation.x *= 0.8;
+      armL.rotation.x = Math.sin(mesh.userData.walkPhase) * 0.05;
+      armR.rotation.x = -Math.sin(mesh.userData.walkPhase) * 0.05;
+      bodyGroup.position.y = Math.sin(mesh.userData.walkPhase) * 0.03;
+    }
   }
 
   function createVehicleMesh(vData) {
@@ -120,6 +166,7 @@
 
   global.OpenWorld = global.OpenWorld || {};
   global.OpenWorld.createPlayerMesh = createPlayerMesh;
+  global.OpenWorld.updatePlayerAnimation = updatePlayerAnimation;
   global.OpenWorld.createVehicleMesh = createVehicleMesh;
   global.OpenWorld.createResourceMesh = createResourceMesh;
   global.OpenWorld.createCoopBeacon = createCoopBeacon;

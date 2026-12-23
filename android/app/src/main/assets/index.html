@@ -2,22 +2,34 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>OpenWorld 3D</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
 
+  <!-- Auto-Update / What's New Overlay -->
+  <div id="update-overlay" class="overlay hidden" style="z-index: 60;">
+    <div class="card">
+      <span id="upd-badge" class="badge">UPDATE</span>
+      <h1 id="upd-title">Updated to Latest Version!</h1>
+      <p class="subtitle">Current Version: <b id="upd-ver" style="color:#38bdf8;">v1.1.0</b></p>
+      <ul id="upd-list" class="upd-list"></ul>
+      <button id="upd-download" class="btn btn-primary hidden" style="margin-bottom:8px;">Download Latest APK</button>
+      <button id="upd-close" class="btn btn-solo">Continue to Game</button>
+    </div>
+  </div>
+
   <!-- Login / Character Screen -->
   <div id="login-overlay" class="overlay">
     <div class="card">
-      <h1>OpenWorld 3D Multiplayer</h1>
+      <h1>OpenWorld 3D <small style="font-size:12px;color:#94a3b8;">v1.1.0</small></h1>
       <p class="subtitle">Explore City, Village, Forest, Mountains & Sea with friends</p>
 
       <div class="form-group">
         <label>Multiplayer Server (WebSocket URL)</label>
-        <input id="inp-server" type="text" value="ws://10.0.2.2:8080" placeholder="ws://YOUR_SERVER_IP:8080" />
+        <input id="inp-server" type="text" value="ws://10.0.2.2:8080" placeholder="wss://your-server.onrender.com" />
       </div>
 
       <div class="row-2">
@@ -33,11 +45,11 @@
 
       <div class="form-group">
         <label>Avatar Color</label>
-        <input id="inp-color" type="color" value="#38bdf8" style="height: 38px; padding: 2px;" />
+        <input id="inp-color" type="color" value="#38bdf8" style="height: 36px; padding: 2px;" />
       </div>
 
       <button id="btn-connect" class="btn btn-primary">Enter Multiplayer</button>
-      <button id="btn-solo" class="btn btn-primary" style="background:linear-gradient(135deg,#10b981,#059669);margin-top:8px;">Play Solo (Offline)</button>
+      <button id="btn-solo" class="btn btn-solo">Play Solo (Offline)</button>
       <div id="login-error" class="error-text"></div>
     </div>
   </div>
@@ -52,6 +64,16 @@
         <span id="hud-time" style="color:#a5b4fc;">12:00</span>
         <span id="hud-fps" class="hidden" style="color:#4ade80;">60 FPS</span>
       </div>
+      <div class="hud-bars">
+        <div class="bar-row">
+          <span style="width:24px;color:#fda4af;">HP</span>
+          <div class="bar-track"><div id="bar-hp" class="bar-fill bar-hp"></div></div>
+        </div>
+        <div class="bar-row">
+          <span style="width:24px;color:#6ee7b7;">STA</span>
+          <div class="bar-track"><div id="bar-sta" class="bar-fill bar-sta"></div></div>
+        </div>
+      </div>
       <div class="hud-zone" id="hud-zone">Metro Harbor City</div>
     </div>
 
@@ -60,14 +82,17 @@
     <div id="toast" class="hidden"></div>
 
     <div class="hud-top-right">
-      <div class="menu-buttons">
-        <button class="hud-btn" id="btn-open-chat">Chat</button>
+      <div class="menu-grid">
+        <button class="hud-btn" id="btn-open-inv">Inv</button>
+        <button class="hud-btn" id="btn-open-friends">Friends</button>
+        <button class="hud-btn" id="btn-open-profile">Profile</button>
         <button class="hud-btn" id="btn-open-shop">Shop</button>
         <button class="hud-btn" id="btn-open-quests">Quests</button>
-        <button class="hud-btn" id="btn-coop">Co-op Rally</button>
+        <button class="hud-btn" id="btn-coop">Co-op</button>
+        <button class="hud-btn" id="btn-open-chat">Chat</button>
         <button class="hud-btn" id="btn-open-settings">Settings</button>
       </div>
-      <canvas id="minimap" width="96" height="96"></canvas>
+      <canvas id="minimap" width="108" height="108"></canvas>
     </div>
 
     <div id="look-zone"></div>
@@ -100,6 +125,7 @@
   <script src="js/entities.js"></script>
   <script src="js/offlineServer.js"></script>
   <script src="js/settings.js"></script>
+  <script src="js/updater.js"></script>
   <script src="js/network.js"></script>
   <script src="js/controls.js"></script>
   <script src="js/main.js"></script>

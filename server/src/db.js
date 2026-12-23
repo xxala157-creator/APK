@@ -21,12 +21,20 @@ class GameDatabase {
         coins INTEGER NOT NULL DEFAULT 100,
         xp INTEGER NOT NULL DEFAULT 0,
         level INTEGER NOT NULL DEFAULT 1,
+        hp INTEGER NOT NULL DEFAULT 100,
+        stamina INTEGER NOT NULL DEFAULT 100,
         inventory_json TEXT NOT NULL DEFAULT '{}',
         discovered_secrets_json TEXT NOT NULL DEFAULT '[]',
         quests_json TEXT NOT NULL DEFAULT '{}',
+        friends_json TEXT NOT NULL DEFAULT '[]',
         updated_at INTEGER NOT NULL DEFAULT (unixepoch())
       );
     `);
+
+    const cols = this.db.prepare('PRAGMA table_info(players)').all().map((c) => c.name);
+    if (!cols.includes('hp')) this.db.exec('ALTER TABLE players ADD COLUMN hp INTEGER NOT NULL DEFAULT 100');
+    if (!cols.includes('stamina')) this.db.exec('ALTER TABLE players ADD COLUMN stamina INTEGER NOT NULL DEFAULT 100');
+    if (!cols.includes('friends_json')) this.db.exec("ALTER TABLE players ADD COLUMN friends_json TEXT NOT NULL DEFAULT '[]'");
   }
 
   hashPassword(password, salt = null) {
@@ -55,9 +63,12 @@ class GameDatabase {
       coins: row.coins,
       xp: row.xp,
       level: row.level,
+      hp: row.hp ?? 100,
+      stamina: row.stamina ?? 100,
       inventory: JSON.parse(row.inventory_json || '{}'),
       discoveredSecrets: JSON.parse(row.discovered_secrets_json || '[]'),
       quests: JSON.parse(row.quests_json || '{}'),
+      friends: JSON.parse(row.friends_json || '[]'),
     };
   }
 
@@ -82,8 +93,8 @@ class GameDatabase {
     const safeColor = /^#[0-9a-fA-F]{6}$/.test(avatarColor) ? avatarColor : '#38bdf8';
     const passwordHash = this.hashPassword(cleanPass);
     const info = this.db.prepare(`
-      INSERT INTO players (username, password_hash, avatar_color, x, y, z, yaw, coins, xp, level, inventory_json, discovered_secrets_json, quests_json)
-      VALUES (?, ?, ?, 0, 0, 15, 0, 100, 0, 1, '{}', '[]', '{}')
+      INSERT INTO players (username, password_hash, avatar_color, x, y, z, yaw, coins, xp, level, hp, stamina, inventory_json, discovered_secrets_json, quests_json, friends_json)
+      VALUES (?, ?, ?, 0, 0, 15, 0, 100, 0, 1, 100, 100, '{}', '[]', '{}', '[]')
     `).run(cleanName, passwordHash, safeColor);
 
     const created = this.db.prepare('SELECT * FROM players WHERE id = ?').get(info.lastInsertRowid);
@@ -102,9 +113,12 @@ class GameDatabase {
           coins = ?,
           xp = ?,
           level = ?,
+          hp = ?,
+          stamina = ?,
           inventory_json = ?,
           discovered_secrets_json = ?,
           quests_json = ?,
+          friends_json = ?,
           updated_at = unixepoch()
       WHERE id = ?
     `).run(
@@ -116,9 +130,12 @@ class GameDatabase {
       Math.max(0, Math.floor(player.coins)),
       Math.max(0, Math.floor(player.xp)),
       Math.max(1, Math.floor(player.level)),
+      Math.max(0, Math.min(100, Math.floor(player.hp ?? 100))),
+      Math.max(0, Math.min(100, Math.floor(player.stamina ?? 100))),
       JSON.stringify(player.inventory || {}),
       JSON.stringify(player.discoveredSecrets || []),
       JSON.stringify(player.quests || {}),
+      JSON.stringify(player.friends || []),
       player.id
     );
   }

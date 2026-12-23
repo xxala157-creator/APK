@@ -3,12 +3,18 @@
     getTerrainHeight,
     OpenWorldScene,
     createPlayerMesh,
+    updatePlayerAnimation,
     createVehicleMesh,
     createResourceMesh,
     createCoopBeacon,
     NetworkClient,
     TouchControls,
+    checkForUpdates,
   } = global.OpenWorld;
+
+  if (typeof checkForUpdates === 'function') {
+    setTimeout(() => checkForUpdates(false), 400);
+  }
 
   const canvas = document.getElementById('game-canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -73,6 +79,13 @@
     document.getElementById('hud-level').textContent = myPlayer.level;
     document.getElementById('hud-coins').textContent = myPlayer.coins;
 
+    const hpPct = Math.max(0, Math.min(100, myPlayer.hp ?? 100));
+    const staPct = Math.max(0, Math.min(100, myPlayer.stamina ?? 100));
+    const hpBar = document.getElementById('bar-hp');
+    const staBar = document.getElementById('bar-sta');
+    if (hpBar) hpBar.style.width = `${hpPct}%`;
+    if (staBar) staBar.style.width = `${staPct}%`;
+
     const totalHours = Math.floor(dayTime * 24);
     const totalMins = Math.floor((dayTime * 24 * 60) % 60);
     document.getElementById('hud-time').textContent =
@@ -116,6 +129,16 @@
       }
     }
 
+    // Co-op Checkpoint
+    if (coopBeacon.visible) {
+      const [cx, cz] = toMap(coopBeacon.position.x, coopBeacon.position.z);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(cx, cz, 4.5, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
     // Vehicles
     ctx.fillStyle = '#fbbf24';
     for (const v of vehicleMeshes.values()) {
@@ -123,21 +146,38 @@
       ctx.fillRect(vx - 1.5, vz - 1.5, 3, 3);
     }
 
-    // Remote Players
-    ctx.fillStyle = '#f43f5e';
-    for (const rp of remotePlayers.values()) {
+    // Remote Players & Friends
+    const friendSet = new Set(myPlayer.friends || []);
+    for (const [uname, rp] of remotePlayers.entries()) {
       const [rx, rz] = toMap(rp.targetX, rp.targetZ);
+      const isFriend = friendSet.has(uname);
+      ctx.fillStyle = isFriend ? '#34d399' : '#f43f5e';
       ctx.beginPath();
-      ctx.arc(rx, rz, 2.5, 0, Math.PI * 2);
+      ctx.arc(rx, rz, isFriend ? 3.5 : 2.5, 0, Math.PI * 2);
       ctx.fill();
+      if (isFriend) {
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
     }
 
-    // Local Player
+    // Local Player with directional arrow
     const [px, pz] = toMap(myPlayer.x, myPlayer.z);
+    ctx.save();
+    ctx.translate(px, pz);
+    ctx.rotate(-myPlayer.yaw);
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath();
-    ctx.arc(px, pz, 3.5, 0, Math.PI * 2);
+    ctx.moveTo(0, 5);
+    ctx.lineTo(-3.5, -3.5);
+    ctx.lineTo(3.5, -3.5);
+    ctx.closePath();
     ctx.fill();
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 1;
+    ctx.stroke();
+    ctx.restore();
   }
 
   // Network setup
@@ -280,6 +320,29 @@
           showToast(`Co-op Rally Finished! +$${msg.rewardCoins}`);
           coopBeacon.visible = false;
           break;
+        case 'item_used':
+          myPlayer = msg.player;
+          updateHud();
+          showToast(`Used ${msg.itemId}!`);
+          if (!document.getElementById('modal').classList.contains('hidden')) openInventoryModal();
+          break;
+        case 'friends_updated':
+          myPlayer = msg.player;
+          if (msg.notice) showToast(msg.notice);
+          if (!document.getElementById('modal').classList.contains('hidden')) openFriendsModal();
+          break;
+        case 'profile_updated':
+          myPlayer = msg.player;
+          if (localMesh && localMesh.userData.bodyMat) {
+            localMesh.userData.bodyMat.color.set(myPlayer.avatarColor);
+          }
+          showToast('Profile updated!');
+          if (!document.getElementById('modal').classList.contains('hidden')) openProfileModal();
+          break;
+        case 'coop_invite':
+          showToast(`${msg.from} invited you to Co-op Rally! Tap Co-op to join!`);
+          addChatLine(`${msg.from} invited you to Co-op Rally!`, true);
+          break;
         case 'error':
           showToast(msg.error, true);
           break;
@@ -361,6 +424,7 @@
         <input id="set-fps" type="checkbox" ${v.showFps ? 'checked' : ''} />
       </div>
       <button id="set-save" class="btn btn-primary">Save & Apply</button>
+      <button id="set-check-upd" class="btn btn-solo" style="margin-top:8px;">Check for Updates (v${global.OpenWorld.APP_VERSION || '1.1.0'})</button>
     `;
 
     document.getElementById('set-sens').addEventListener('input', (e) => {
@@ -379,10 +443,142 @@
       showToast('Settings saved!');
     });
 
+    document.getElementById('set-check-upd').addEventListener('click', () => {
+      modal.classList.add('hidden');
+      if (typeof checkForUpdates === 'function') checkForUpdates(true);
+    });
+
+    modal.classList.remove('hidden');
+  }
+
+  function openInventoryModal() {
+    if (!myPlayer || !worldMeta) return;
+    modalTitle.textContent = `Inventory ($${myPlayer.coins})`;
+    modalBody.innerHTML = '';
+
+    const entries = Object.entries(myPlayer.inventory || {}).filter(([, q]) => q > 0);
+    if (entries.length === 0) {
+      modalBody.innerHTML = '<p style="color:#94a3b8;">Your inventory is empty. Gather resources or visit the Shop!</p>';
+    } else {
+      for (const [id, qty] of entries) {
+        const meta = worldMeta.items[id] || { name: id };
+        const usable = id === 'speed_potion' || id === 'supply';
+        const hint = id === 'speed_potion' ? 'Restores +50 Stamina' : (id === 'supply' ? 'Restores +40 HP' : 'Resource / Collectible');
+        const row = document.createElement('div');
+        row.className = 'list-item';
+        row.innerHTML = `
+          <div>
+            <b>${meta.name}</b> x${qty}<br/>
+            <small style="color:#94a3b8;">${hint}</small>
+          </div>
+          <div>
+            ${usable ? `<button class="btn btn-sm btn-green" data-use="${id}">Use</button>` : ''}
+          </div>
+        `;
+        modalBody.appendChild(row);
+      }
+      modalBody.querySelectorAll('[data-use]').forEach((b) =>
+        b.addEventListener('click', () => net.send({ type: 'use_item', itemId: b.dataset.use }))
+      );
+    }
+    modal.classList.remove('hidden');
+  }
+
+  function openFriendsModal() {
+    if (!myPlayer) return;
+    modalTitle.textContent = 'Friends & Co-op';
+    if (net.isOffline) {
+      modalBody.innerHTML = '<p style="color:#94a3b8;">Friends list requires Multiplayer mode. Connect to a server to add & play with friends!</p>';
+      modal.classList.remove('hidden');
+      return;
+    }
+
+    modalBody.innerHTML = `
+      <div class="chat-input-row" style="margin-bottom:12px;">
+        <input id="friend-add-inp" type="text" maxlength="20" placeholder="Friend username..." />
+        <button id="friend-add-btn" class="btn btn-sm btn-green">Add</button>
+      </div>
+      <div id="friends-list"></div>
+    `;
+
+    const listEl = document.getElementById('friends-list');
+    const friends = myPlayer.friends || [];
+    if (friends.length === 0) {
+      listEl.innerHTML = '<p style="color:#94a3b8;">No friends added yet.</p>';
+    } else {
+      for (const fname of friends) {
+        const online = remotePlayers.get(fname);
+        const distText = online
+          ? `Online (${Math.round(Math.hypot(online.targetX - myPlayer.x, online.targetZ - myPlayer.z))}m away)`
+          : 'Offline';
+        const row = document.createElement('div');
+        row.className = 'list-item';
+        row.innerHTML = `
+          <div>
+            <b style="color:${online ? '#34d399' : '#cbd5e1'}">${fname}</b><br/>
+            <small style="color:#94a3b8;">${distText}</small>
+          </div>
+          <div style="display:flex;gap:6px;">
+            ${online ? `<button class="btn btn-sm" data-inv="${fname}">Invite Co-op</button>` : ''}
+            <button class="btn btn-sm btn-rose" data-rem="${fname}">Remove</button>
+          </div>
+        `;
+        listEl.appendChild(row);
+      }
+      listEl.querySelectorAll('[data-inv]').forEach((b) =>
+        b.addEventListener('click', () => net.send({ type: 'coop_invite', username: b.dataset.inv }))
+      );
+      listEl.querySelectorAll('[data-rem]').forEach((b) =>
+        b.addEventListener('click', () => net.send({ type: 'friend_remove', username: b.dataset.rem }))
+      );
+    }
+
+    document.getElementById('friend-add-btn').addEventListener('click', () => {
+      const name = document.getElementById('friend-add-inp').value.trim();
+      if (name) net.send({ type: 'friend_add', username: name });
+    });
+
+    modal.classList.remove('hidden');
+  }
+
+  function openProfileModal() {
+    if (!myPlayer || !worldMeta) return;
+    modalTitle.textContent = 'Character Profile';
+    const completedQuests = Object.values(myPlayer.quests || {}).filter((q) => q.status === 'completed').length;
+    const neededXp = myPlayer.level * 100;
+    modalBody.innerHTML = `
+      <div class="list-item">
+        <div><b>Name:</b> ${myPlayer.username}<br/><small style="color:#94a3b8;">Mode: ${net.isOffline ? 'Solo Offline' : 'Multiplayer Online'}</small></div>
+        <div style="text-align:right;"><b>Lv.${myPlayer.level}</b><br/><small style="color:#38bdf8;">XP: ${myPlayer.xp}/${neededXp}</small></div>
+      </div>
+      <div class="list-item">
+        <div><b>HP:</b> ${Math.round(myPlayer.hp ?? 100)}/100</div>
+        <div><b>Stamina:</b> ${Math.round(myPlayer.stamina ?? 100)}/100</div>
+        <div><b>Coins:</b> <span style="color:#fbbf24;">$${myPlayer.coins}</span></div>
+      </div>
+      <div class="list-item">
+        <div><b>Secrets Found:</b> ${myPlayer.discoveredSecrets.length}/${worldMeta.secrets.length}</div>
+        <div><b>Quests Done:</b> ${completedQuests}/${worldMeta.quests.length}</div>
+      </div>
+      <div class="list-item">
+        <div><b>Avatar Color</b></div>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="prof-color" type="color" value="${myPlayer.avatarColor}" style="width:48px;height:32px;" />
+          <button id="prof-save-color" class="btn btn-sm btn-green">Apply</button>
+        </div>
+      </div>
+    `;
+    document.getElementById('prof-save-color').addEventListener('click', () => {
+      const col = document.getElementById('prof-color').value;
+      net.send({ type: 'update_profile', avatarColor: col });
+    });
     modal.classList.remove('hidden');
   }
 
   document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
+  document.getElementById('btn-open-inv').addEventListener('click', openInventoryModal);
+  document.getElementById('btn-open-friends').addEventListener('click', openFriendsModal);
+  document.getElementById('btn-open-profile').addEventListener('click', openProfileModal);
 
   // Modals
   const modal = document.getElementById('modal');
@@ -562,7 +758,23 @@
       const inp = controls.getInputVector();
       const isMoving = Math.abs(inp.x) > 0.05 || Math.abs(inp.y) > 0.05;
 
-      const speed = drivingVehicleId ? 28 : (controls.sprint ? 12.5 : 8.0);
+      // Stamina & Speed
+      if (myPlayer.hp === undefined) myPlayer.hp = 100;
+      if (myPlayer.stamina === undefined) myPlayer.stamina = 100;
+
+      let isSprinting = controls.sprint && isMoving && !drivingVehicleId && myPlayer.stamina > 0;
+      if (isSprinting) {
+        myPlayer.stamina = Math.max(0, myPlayer.stamina - 18 * dt);
+        if (myPlayer.stamina <= 0) {
+          controls.sprint = false;
+          document.getElementById('btn-sprint').classList.remove('active');
+          isSprinting = false;
+        }
+      } else {
+        myPlayer.stamina = Math.min(100, myPlayer.stamina + 12 * dt);
+      }
+
+      const speed = drivingVehicleId ? 28 : (isSprinting ? 13.0 : 8.0);
       if (isMoving) {
         const sin = Math.sin(controls.yaw);
         const cos = Math.cos(controls.yaw);
@@ -597,14 +809,9 @@
       localMesh.position.set(myPlayer.x, myPlayer.y, myPlayer.z);
       localMesh.rotation.y = myPlayer.yaw;
 
-      if (isMoving && !drivingVehicleId) {
-        localMesh.userData.walkPhase += dt * 10;
-        const swing = Math.sin(localMesh.userData.walkPhase) * 0.55;
-        localMesh.userData.legL.rotation.x = swing;
-        localMesh.userData.legR.rotation.x = -swing;
-      } else {
-        localMesh.userData.legL.rotation.x = 0;
-        localMesh.userData.legR.rotation.x = 0;
+      const animState = !grounded ? 'jump' : (isSprinting ? 'sprint' : (isMoving ? 'walk' : 'idle'));
+      if (!drivingVehicleId) {
+        updatePlayerAnimation(localMesh, animState, dt);
       }
 
       if (drivingVehicleId && vehicleMeshes.has(drivingVehicleId)) {
@@ -633,7 +840,9 @@
           y: myPlayer.y,
           z: myPlayer.z,
           yaw: myPlayer.yaw,
-          anim: isMoving ? 'walk' : 'idle',
+          hp: Math.round(myPlayer.hp),
+          stamina: Math.round(myPlayer.stamina),
+          anim: animState,
         });
         updateHud();
         drawMinimap();
@@ -645,12 +854,13 @@
       camera.lookAt(0, 5, 0);
     }
 
-    // Interpolate remote players
+    // Interpolate & animate remote players
     for (const rp of remotePlayers.values()) {
       rp.mesh.position.x += (rp.targetX - rp.mesh.position.x) * 0.25;
       rp.mesh.position.y += (rp.targetY - rp.mesh.position.y) * 0.25;
       rp.mesh.position.z += (rp.targetZ - rp.mesh.position.z) * 0.25;
       rp.mesh.rotation.y = rp.targetYaw;
+      updatePlayerAnimation(rp.mesh, rp.anim || 'idle', dt);
     }
 
     // Spin crystals/resources gently

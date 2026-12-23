@@ -123,13 +123,35 @@ test('OpenWorld Multiplayer Server: auth, sync, anti-cheat, economy, quests, veh
   const exitOk = await c1.waitFor((m) => m.type === 'vehicle_state' && m.driving === false);
   assert.equal(exitOk.vehicleId, null);
 
-  // 6. Co-op rally join
+  // 6. Co-op rally join & invite
   c1.sendJson({ type: 'coop_join' });
   const coopUpd = await c2.waitFor((m) => m.type === 'coop_update');
   assert.equal(coopUpd.active, true);
   assert.ok(coopUpd.participants.some((p) => p.username === 'Alice'));
 
-  // 7. Persistence: Alice reconnects and keeps her coins (70)
+  // 7. Friends add, Co-op invite, Use item, Profile update
+  c1.sendJson({ type: 'friend_add', username: 'Bob' });
+  const fUpd1 = await c1.waitFor((m) => m.type === 'friends_updated');
+  assert.ok(fUpd1.player.friends.includes('Bob'));
+  const fUpd2 = await c2.waitFor((m) => m.type === 'friends_updated');
+  assert.ok(fUpd2.player.friends.includes('Alice'));
+
+  c1.sendJson({ type: 'coop_invite', username: 'Bob' });
+  const inviteMsg = await c2.waitFor((m) => m.type === 'coop_invite');
+  assert.equal(inviteMsg.from, 'Alice');
+
+  c1.sendJson({ type: 'shop_buy', itemId: 'speed_potion', qty: 1 });
+  await c1.waitFor((m) => m.type === 'shop_ok' && m.action === 'buy');
+  c1.sendJson({ type: 'use_item', itemId: 'speed_potion' });
+  const usedMsg = await c1.waitFor((m) => m.type === 'item_used');
+  assert.equal(usedMsg.itemId, 'speed_potion');
+  assert.equal(usedMsg.player.coins, 10);
+
+  c1.sendJson({ type: 'update_profile', avatarColor: '#22c55e' });
+  const profMsg = await c1.waitFor((m) => m.type === 'profile_updated');
+  assert.equal(profMsg.player.avatarColor, '#22c55e');
+
+  // 8. Persistence: Alice reconnects and keeps her coins (10), friends, and avatarColor
   c1.close();
   c2.close();
   await new Promise((r) => setTimeout(r, 100));
@@ -138,6 +160,8 @@ test('OpenWorld Multiplayer Server: auth, sync, anti-cheat, economy, quests, veh
   c1Again.sendJson({ type: 'auth', username: 'Alice', password: '123' });
   const relogin = await c1Again.waitFor((m) => m.type === 'auth_ok');
   assert.equal(relogin.isNew, false);
-  assert.equal(relogin.player.coins, 70);
+  assert.equal(relogin.player.coins, 10);
+  assert.equal(relogin.player.avatarColor, '#22c55e');
+  assert.ok(relogin.player.friends.includes('Bob'));
   c1Again.close();
 });
