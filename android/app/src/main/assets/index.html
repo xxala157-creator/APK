@@ -36,7 +36,8 @@
         <input id="inp-color" type="color" value="#38bdf8" style="height: 38px; padding: 2px;" />
       </div>
 
-      <button id="btn-connect" class="btn btn-primary">Enter Open World</button>
+      <button id="btn-connect" class="btn btn-primary">Enter Multiplayer</button>
+      <button id="btn-solo" class="btn btn-primary" style="background:linear-gradient(135deg,#10b981,#059669);margin-top:8px;">Play Solo (Offline)</button>
       <div id="login-error" class="error-text"></div>
     </div>
   </div>
@@ -49,6 +50,7 @@
         <span>Lv.<span id="hud-level">1</span></span>
         <span style="color:#fbbf24;">$<span id="hud-coins">100</span></span>
         <span id="hud-time" style="color:#a5b4fc;">12:00</span>
+        <span id="hud-fps" class="hidden" style="color:#4ade80;">60 FPS</span>
       </div>
       <div class="hud-zone" id="hud-zone">Metro Harbor City</div>
     </div>
@@ -63,6 +65,7 @@
         <button class="hud-btn" id="btn-open-shop">Shop</button>
         <button class="hud-btn" id="btn-open-quests">Quests</button>
         <button class="hud-btn" id="btn-coop">Co-op Rally</button>
+        <button class="hud-btn" id="btn-open-settings">Settings</button>
       </div>
       <canvas id="minimap" width="96" height="96"></canvas>
     </div>
@@ -95,6 +98,8 @@
   <script src="vendor/three.min.js"></script>
   <script src="js/world.js"></script>
   <script src="js/entities.js"></script>
+  <script src="js/offlineServer.js"></script>
+  <script src="js/settings.js"></script>
   <script src="js/network.js"></script>
   <script src="js/controls.js"></script>
   <script src="js/main.js"></script>

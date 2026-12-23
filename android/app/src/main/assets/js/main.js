@@ -20,7 +20,9 @@
 
   const camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.5, 320);
   const worldScene = new OpenWorldScene(scene);
-  const controls = new TouchControls();
+  const controls = new global.OpenWorld.TouchControls();
+  const gameSettings = new global.OpenWorld.GameSettings();
+  gameSettings.applyToEngine({ renderer, camera, scene, controls });
 
   window.addEventListener('resize', () => {
     camera.aspect = window.innerWidth / window.innerHeight;
@@ -309,7 +311,7 @@
     }
   }
 
-  // Login button
+  // Login buttons
   document.getElementById('btn-connect').addEventListener('click', () => {
     const serverUrl = document.getElementById('inp-server').value.trim();
     const username = document.getElementById('inp-user').value.trim();
@@ -318,6 +320,69 @@
     document.getElementById('login-error').textContent = '';
     net.connect(serverUrl, { username, password, avatarColor });
   });
+
+  document.getElementById('btn-solo').addEventListener('click', () => {
+    const username = document.getElementById('inp-user').value.trim() || 'Explorer';
+    const avatarColor = document.getElementById('inp-color').value;
+    document.getElementById('login-error').textContent = '';
+    net.connectSolo({ username, avatarColor });
+  });
+
+  function openSettingsModal() {
+    const v = gameSettings.values;
+    modalTitle.textContent = 'Game & Graphics Settings';
+    modalBody.innerHTML = `
+      <div class="list-item">
+        <div><b>Graphics Quality</b><br/><small style="color:#94a3b8;">Resolution & draw distance</small></div>
+        <select id="set-gfx" style="background:#0f172a;color:#fff;padding:6px;border-radius:6px;border:1px solid #475569;">
+          <option value="low" ${v.graphicsQuality === 'low' ? 'selected' : ''}>Low (Fastest)</option>
+          <option value="medium" ${v.graphicsQuality === 'medium' ? 'selected' : ''}>Medium</option>
+          <option value="high" ${v.graphicsQuality === 'high' ? 'selected' : ''}>High (Best)</option>
+        </select>
+      </div>
+      <div class="list-item">
+        <div><b>Field of View (FOV)</b><br/><small style="color:#94a3b8;">Camera zoom angle</small></div>
+        <select id="set-fov" style="background:#0f172a;color:#fff;padding:6px;border-radius:6px;border:1px solid #475569;">
+          <option value="55" ${Number(v.fov) === 55 ? 'selected' : ''}>55° (Close)</option>
+          <option value="65" ${Number(v.fov) === 65 ? 'selected' : ''}>65° (Normal)</option>
+          <option value="75" ${Number(v.fov) === 75 ? 'selected' : ''}>75° (Wide)</option>
+        </select>
+      </div>
+      <div class="list-item">
+        <div><b>Camera Sensitivity</b><br/><small id="set-sens-val" style="color:#94a3b8;">${v.cameraSensitivity}x</small></div>
+        <input id="set-sens" type="range" min="0.4" max="1.8" step="0.1" value="${v.cameraSensitivity}" />
+      </div>
+      <div class="list-item">
+        <div><b>Show Minimap</b></div>
+        <input id="set-minimap" type="checkbox" ${v.showMinimap ? 'checked' : ''} />
+      </div>
+      <div class="list-item">
+        <div><b>Show FPS Counter</b></div>
+        <input id="set-fps" type="checkbox" ${v.showFps ? 'checked' : ''} />
+      </div>
+      <button id="set-save" class="btn btn-primary">Save & Apply</button>
+    `;
+
+    document.getElementById('set-sens').addEventListener('input', (e) => {
+      document.getElementById('set-sens-val').textContent = `${e.target.value}x`;
+    });
+
+    document.getElementById('set-save').addEventListener('click', () => {
+      gameSettings.values.graphicsQuality = document.getElementById('set-gfx').value;
+      gameSettings.values.fov = Number(document.getElementById('set-fov').value);
+      gameSettings.values.cameraSensitivity = Number(document.getElementById('set-sens').value);
+      gameSettings.values.showMinimap = document.getElementById('set-minimap').checked;
+      gameSettings.values.showFps = document.getElementById('set-fps').checked;
+      gameSettings.save();
+      gameSettings.applyToEngine({ renderer, camera, scene, controls });
+      modal.classList.add('hidden');
+      showToast('Settings saved!');
+    });
+
+    modal.classList.remove('hidden');
+  }
+
+  document.getElementById('btn-open-settings').addEventListener('click', openSettingsModal);
 
   // Modals
   const modal = document.getElementById('modal');
@@ -473,11 +538,23 @@
   // Main Render & Physics Loop
   let lastTime = performance.now();
   let lastNetSend = 0;
+  let fpsFrames = 0;
+  let fpsLastCheck = performance.now();
 
   function animate(now) {
     requestAnimationFrame(animate);
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
+
+    fpsFrames += 1;
+    if (now - fpsLastCheck >= 1000) {
+      const fpsEl = document.getElementById('hud-fps');
+      if (fpsEl && !fpsEl.classList.contains('hidden')) {
+        fpsEl.textContent = `${Math.round((fpsFrames * 1000) / (now - fpsLastCheck))} FPS`;
+      }
+      fpsFrames = 0;
+      fpsLastCheck = now;
+    }
 
     worldScene.updateDayNight(dayTime, now / 1000);
 

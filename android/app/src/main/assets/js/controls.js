@@ -5,6 +5,7 @@
       this.moveY = 0;
       this.yaw = 0;
       this.pitch = 0.35;
+      this.sensitivity = 1.0;
       this.sprint = false;
       this.jumpPressed = false;
       this.keys = {};
@@ -91,8 +92,8 @@
             const dy = t.clientY - this.lastLookY;
             this.lastLookX = t.clientX;
             this.lastLookY = t.clientY;
-            this.yaw -= dx * 0.007;
-            this.pitch = Math.max(0.08, Math.min(1.15, this.pitch + dy * 0.005));
+            this.yaw -= dx * 0.007 * this.sensitivity;
+            this.pitch = Math.max(0.08, Math.min(1.15, this.pitch + dy * 0.005 * this.sensitivity));
           }
         }
       }, { passive: true });
