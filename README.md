@@ -2,6 +2,15 @@
 
 เกม **3D Open World Multiplayer** ที่ออกแบบมาเพื่อเล่นผ่าน **Android APK** โดยเฉพาะ พร้อมเซิร์ฟเวอร์ Multiplayer จริง (WebSocket + SQLite + Server-side Anti-Cheat)
 
+---
+
+## 📥 ดาวน์โหลดไฟล์ APK (ติดตั้งบนมือถือ Android)
+สามารถดาวน์โหลดไฟล์ APK ล่าสุดได้ง่ายๆ ที่:
+- **🔗 [GitHub Releases (แนะนำ - โหลดง่ายที่สุด)](https://github.com/xxala157-creator/APK/releases)**
+- **⚡ [GitHub Actions (ไฟล์ Build ล่าสุดจากโค้ดปัจจุบัน)](https://github.com/xxala157-creator/APK/actions)**
+
+---
+
 ## โครงสร้างโปรเจกต์
 - `server/` — Authoritative Multiplayer Server (Node.js + `ws` + `node:sqlite`)
   - ระบบล็อกอิน/สร้างตัวละคร และบันทึกข้อมูลลง SQLite (`openworld.db`)
@@ -21,10 +30,9 @@ npm test   # รันชุดทดสอบระบบเซิร์ฟเ�
 npm start  # เปิดเซิร์ฟเวอร์ที่ port 8080
 ```
 
-## วิธี Build ไฟล์ APK
+## วิธี Build ไฟล์ APK ด้วยตัวเอง
 ```bash
 cd android
 gradle assembleDebug --no-daemon
 ```
 ไฟล์ APK จะอยู่ที่ `android/app/build/outputs/apk/debug/app-debug.apk`
-(และสามารถดาวน์โหลดได้จากแท็บ **Actions** บน GitHub หรือหน้า **Releases**)
